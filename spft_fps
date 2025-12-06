@@ -1,0 +1,314 @@
+-- ====================================
+-- SOFT AIMBOT для FPS игры
+-- Mobile & Desktop версия
+-- ====================================
+
+print("╔══════════════════════════════╗")
+print("║     SOFT AIMBOT LOADED       ║")
+print("║   для теста анти-чита        ║")
+print("╚══════════════════════════════╝")
+
+-- Сервисы
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+-- Настройки
+local Config = {
+    Enabled = true,
+    AimKey = "MouseButton2", -- "MouseButton2" или "Touch"
+    AimPart = "Head",
+    FOV = 100,
+    Smoothing = 0.2,
+    MaxDistance = 500,
+    ShowTarget = true,
+    AutoShoot = false
+}
+
+-- Переменные
+local Aiming = false
+local Target = nil
+
+-- Определяем платформу
+local IS_MOBILE = UserInputService.TouchEnabled
+print("Платформа: " .. (IS_MOBILE and "MOBILE" or "DESKTOP"))
+
+-- ====================================
+-- ИНТЕРФЕЙС
+-- ====================================
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "AimbotGUI"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = game.CoreGui
+
+-- Круг прицела
+local Circle = Instance.new("Frame")
+Circle.Name = "FOVCircle"
+Circle.Size = UDim2.new(0, Config.FOV * 2, 0, Config.FOV * 2)
+Circle.Position = UDim2.new(0.5, -Config.FOV, 0.5, -Config.FOV)
+Circle.BackgroundTransparency = 1
+Circle.Parent = ScreenGui
+
+local CircleCorner = Instance.new("UICorner")
+CircleCorner.CornerRadius = UDim.new(1, 0)
+CircleCorner.Parent = Circle
+
+local CircleStroke = Instance.new("UIStroke")
+CircleStroke.Color = Color3.fromRGB(255, 0, 0)
+CircleStroke.Thickness = 2
+CircleStroke.Transparency = 0.5
+CircleStroke.Parent = Circle
+
+-- Точка цели
+local TargetDot = Instance.new("Frame")
+TargetDot.Name = "TargetDot"
+TargetDot.Size = UDim2.new(0, 8, 0, 8)
+TargetDot.Position = UDim2.new(0.5, -4, 0.5, -4)
+TargetDot.BackgroundColor3 = Color3.fromRGB(0, 255, 0)
+TargetDot.BackgroundTransparency = 0.3
+TargetDot.BorderSizePixel = 0
+TargetDot.Visible = false
+TargetDot.Parent = Circle
+
+local DotCorner = Instance.new("UICorner")
+DotCorner.CornerRadius = UDim.new(1, 0)
+DotCorner.Parent = TargetDot
+
+-- Статус
+local StatusLabel = Instance.new("TextLabel")
+StatusLabel.Name = "Status"
+StatusLabel.Text = "AIMBOT: READY"
+StatusLabel.Size = UDim2.new(0, 180, 0, 30)
+StatusLabel.Position = UDim2.new(0, 10, 0, 50)
+StatusLabel.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+StatusLabel.BackgroundTransparency = 0.7
+StatusLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+StatusLabel.Font = Enum.Font.SourceSansBold
+StatusLabel.TextSize = 14
+StatusLabel.TextXAlignment = Enum.TextXAlignment.Left
+StatusLabel.Parent = ScreenGui
+
+-- Кнопка для мобильных
+local MobileButton = nil
+if IS_MOBILE then
+    MobileButton = Instance.new("TextButton")
+    MobileButton.Name = "MobileAimButton"
+    MobileButton.Text = "🎯\nAIM"
+    MobileButton.Size = UDim2.new(0, 80, 0, 80)
+    MobileButton.Position = UDim2.new(1, -90, 1, -90)
+    MobileButton.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+    MobileButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+    MobileButton.Font = Enum.Font.SourceSansBold
+    MobileButton.TextSize = 16
+    MobileButton.Parent = ScreenGui
+    
+    local ButtonCorner = Instance.new("UICorner")
+    ButtonCorner.CornerRadius = UDim.new(1, 0)
+    ButtonCorner.Parent = MobileButton
+end
+
+-- ====================================
+-- УПРАВЛЕНИЕ
+-- ====================================
+
+-- Для ПК
+if not IS_MOBILE then
+    UserInputService.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType[Config.AimKey] then
+            Aiming = true
+            StatusLabel.Text = "AIMBOT: AIMING"
+            StatusLabel.TextColor3 = Color3.fromRGB(0, 255, 0)
+        end
+    end)
+    
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType[Config.AimKey] then
+            Aiming = false
+            StatusLabel.Text = "AIMBOT: READY"
+            StatusLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+            TargetDot.Visible = false
+        end
+    end)
+else
+    -- Для мобильных
+    if MobileButton then
+        MobileButton.MouseButton1Down:Connect(function()
+            Aiming = true
+            MobileButton.BackgroundColor3 = Color3.fromRGB(50, 255, 50)
+            StatusLabel.Text = "AIMBOT: AIMING"
+            StatusLabel.TextColor3 = Color3.fromRGB(0, 255, 0)
+        end)
+        
+        MobileButton.MouseButton1Up:Connect(function()
+            Aiming = false
+            MobileButton.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+            StatusLabel.Text = "AIMBOT: READY"
+            StatusLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+            TargetDot.Visible = false
+        end)
+    end
+    
+    -- Также касание экрана
+    UserInputService.TouchStarted:Connect(function(input, processed)
+        if processed then return end
+        if input.Position.X > Camera.ViewportSize.X * 0.7 then
+            Aiming = true
+        end
+    end)
+    
+    UserInputService.TouchEnded:Connect(function(input, processed)
+        if processed then return end
+        Aiming = false
+    end)
+end
+
+-- ====================================
+-- ЛОГИКА AIMBOT
+-- ====================================
+
+local function FindBestTarget()
+    local bestTarget = nil
+    local closestDistance = Config.FOV
+    local center = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+    
+    for _, player in pairs(Players:GetPlayers()) do
+        if player == LocalPlayer then continue end
+        
+        local character = player.Character
+        if not character then continue end
+        
+        local humanoid = character:FindFirstChild("Humanoid")
+        if not humanoid or humanoid.Health <= 0 then continue end
+        
+        local aimPart = character:FindFirstChild(Config.AimPart) or character:FindFirstChild("HumanoidRootPart")
+        if not aimPart then continue end
+        
+        -- Проверка дистанции
+        local distance = (aimPart.Position - Camera.CFrame.Position).Magnitude
+        if distance > Config.MaxDistance then continue end
+        
+        -- Конвертация в экранные координаты
+        local screenPos, visible = Camera:WorldToViewportPoint(aimPart.Position)
+        if not visible then continue end
+        
+        -- Проверка в пределах FOV
+        local pos = Vector2.new(screenPos.X, screenPos.Y)
+        local distanceFromCenter = (pos - center).Magnitude
+        
+        if distanceFromCenter < closestDistance then
+            closestDistance = distanceFromCenter
+            bestTarget = {
+                Player = player,
+                Part = aimPart,
+                ScreenPos = pos,
+                Distance = distance
+            }
+        end
+    end
+    
+    return bestTarget
+end
+
+-- Основной цикл
+RunService.RenderStepped:Connect(function()
+    if not Config.Enabled or not Aiming or not LocalPlayer.Character then
+        TargetDot.Visible = false
+        return
+    end
+    
+    Target = FindBestTarget()
+    
+    if Target then
+        -- Обновляем точку цели
+        if Config.ShowTarget then
+            TargetDot.Visible = true
+            local relativePos = Target.ScreenPos - Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+            TargetDot.Position = UDim2.new(0.5, relativePos.X, 0.5, relativePos.Y)
+        end
+        
+        -- Применяем плавное прицеливание
+        local currentCF = Camera.CFrame
+        local targetPos = Target.Part.Position
+        
+        -- Коррекция для более естественного прицеливания
+        if Config.AimPart == "Head" then
+            targetPos = targetPos + Vector3.new(0, -0.5, 0)
+        end
+        
+        local newCF = CFrame.lookAt(currentCF.Position, targetPos)
+        local smoothedCF = currentCF:Lerp(newCF, Config.Smoothing)
+        
+        Camera.CFrame = smoothedCF
+        
+        -- Обновляем статус
+        StatusLabel.Text = string.format("TARGET: %s (%.0f studs)", 
+            Target.Player.Name, Target.Distance)
+        
+        -- Авто-стрельба (опционально)
+        if Config.AutoShoot then
+            -- Здесь можно добавить автоматическую стрельбу
+        end
+    else
+        TargetDot.Visible = false
+        StatusLabel.Text = "AIMBOT: NO TARGET"
+    end
+end)
+
+-- ====================================
+-- ТЕСТОВЫЕ ФУНКЦИИ
+-- ====================================
+
+-- Меню настроек
+local SettingsFrame = Instance.new("Frame")
+SettingsFrame.Name = "Settings"
+SettingsFrame.Size = UDim2.new(0, 200, 0, 150)
+SettingsFrame.Position = UDim2.new(0, 10, 0, 90)
+SettingsFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+SettingsFrame.BackgroundTransparency = 0.8
+SettingsFrame.Visible = false
+SettingsFrame.Parent = ScreenGui
+
+-- Функция для переключения настроек
+local function ToggleSettings()
+    SettingsFrame.Visible = not SettingsFrame.Visible
+end
+
+-- Информация для разработчика
+print("\n" .. string.rep("=", 50))
+print("ЧИТ ДЛЯ ТЕСТИРОВАНИЯ АНТИ-ЧИТА")
+print(string.rep("=", 50))
+print("Тестируемые функции:")
+print("1. Auto-aim система")
+print("2. FOV Circle (круг прицела)")
+print("3. Target ESP (зеленая точка)")
+print("4. Smooth camera movement")
+print("5. Mobile/Desktop поддержка")
+print("6. GUI элементы")
+print(string.rep("=", 50))
+
+-- Уведомление
+game:GetService("StarterGui"):SetCore("SendNotification", {
+    Title = "Aimbot Test Loaded",
+    Text = "Для ПК: Hold RMB\nДля телефона: Use 🎯 button",
+    Duration = 5
+})
+
+-- Дебаг информация
+local function DebugInfo()
+    print("\n[DEBUG INFO]")
+    print("LocalPlayer: " .. LocalPlayer.Name)
+    print("Camera: " .. tostring(Camera))
+    print("Players count: " .. #Players:GetPlayers())
+    print("Game: " .. game.PlaceId)
+end
+
+DebugInfo()
+
+print("\n✅ Чит успешно загружен!")
+print("🖱️ Для ПК: Удерживайте ПКМ для прицеливания")
+print("📱 Для телефона: Нажмите кнопку 🎯")
+print("🔴 Красный круг - область захвата цели")
+print("🟢 Зеленая точка - текущая цель")
